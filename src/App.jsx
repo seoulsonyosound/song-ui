@@ -1,17 +1,44 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  Container,
-  Paper,
-  Typography,
-  Alert,
-  CircularProgress,
-  Box,
-} from "@mui/material";
+import { Container, Paper, Typography, Alert, CircularProgress, Box } from "@mui/material";
 import TopBar from "./components/TopBar";
 import SearchBar from "./components/SearchBar";
 import VideoPlayer from "./components/VideoPlayer";
-import SongListItem from "./components/SongListItem";
 import { fetchAllSongs, searchSongs } from "./api/songApi";
+import { toThumbUrl } from "./lib/youtube";
+
+function CornerRibbon({ text = "GENRE", color = "#65a30d" }) {
+  return (
+    <Box
+      sx={{
+        position: "absolute",
+        top: 10,
+        right: -42,
+        width: 160,
+        height: 34,
+        bgcolor: color,
+        transform: "rotate(45deg)",
+        display: "grid",
+        placeItems: "center",
+        zIndex: 2,
+        boxShadow: "0 10px 18px rgba(2,6,23,0.18)",
+        border: "1px solid rgba(0,0,0,0.10)",
+      }}
+    >
+      <Typography
+        sx={{
+          color: "#fff",
+          fontWeight: 900,
+          letterSpacing: 0.8,
+          fontSize: 12,
+          textTransform: "uppercase",
+          userSelect: "none",
+        }}
+      >
+        {text}
+      </Typography>
+    </Box>
+  );
+}
 
 export default function App() {
   const [query, setQuery] = useState("");
@@ -24,7 +51,6 @@ export default function App() {
 
   const debounceRef = useRef(null);
 
-  // Initial load
   useEffect(() => {
     let cancelled = false;
 
@@ -52,7 +78,6 @@ export default function App() {
     };
   }, []);
 
-  // Server-side search (debounced)
   useEffect(() => {
     clearTimeout(debounceRef.current);
 
@@ -92,7 +117,7 @@ export default function App() {
     >
       <TopBar />
 
-      <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Container maxWidth="xl" sx={{ py: { xs: 2, sm: 3 } }}>
         {error && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {error}
@@ -104,8 +129,8 @@ export default function App() {
         )}
 
         {/* Search */}
-        <Box sx={{ display: "flex", justifyContent: "center", mb: 3 }}>
-          <Box sx={{ width: "100%", maxWidth: 760 }}>
+        <Box sx={{ display: "flex", justifyContent: "center", mb: { xs: 2, sm: 3 } }}>
+          <Box sx={{ width: "100%", maxWidth: 980 }}>
             <SearchBar value={query} onChange={setQuery} />
             {(loading || searchLoading) && (
               <Box
@@ -128,64 +153,181 @@ export default function App() {
         {/* Main */}
         <Box
           sx={{
+            minHeight: { xs: "auto", md: "calc(100vh - 220px)" },
             display: "grid",
-            gap: 2.5,
-            gridTemplateColumns: { xs: "1fr", lg: "1fr 420px" },
-            alignItems: "start",
+            gap: { xs: 2, sm: 2.5 },
+            gridTemplateColumns: {
+              xs: "1fr",
+              lg: "minmax(520px, 1.6fr) minmax(380px, 1fr)",
+            },
+            alignItems: "stretch",
           }}
         >
-          {/* Player panel */}
+          {/* Player panel: VIDEO FIRST, DETAILS BELOW */}
           <Paper
             variant="outlined"
             sx={{
-              p: { xs: 2, sm: 2.5 },
-              borderRadius: 3,
-              bgcolor: "rgba(255,255,255,0.85)",
-              backdropFilter: "blur(8px)",
+              position: "relative",
+              overflow: "hidden",
+              height: { xs: "auto", lg: "100%" },
+              display: "flex",
+              flexDirection: "column",
+              p: { xs: 2, sm: 3 },
+              borderRadius: 4,
+              bgcolor: "rgba(255,255,255,0.88)",
+              backdropFilter: "blur(10px)",
               borderColor: "divider",
             }}
           >
-            <Typography variant="h6" sx={{ fontWeight: 900 }}>
-              {nowPlaying ? nowPlaying.title : "No song selected"}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              {nowPlaying
-                ? `${nowPlaying.artist} • ${nowPlaying.album} • ${nowPlaying.genre}`
-                : ""}
-            </Typography>
+            {nowPlaying?.genre ? <CornerRibbon text={nowPlaying.genre} /> : null}
 
-            <Box sx={{ mt: 2 }}>
+            {/* Video area on top */}
+            <Box sx={{ width: "100%" }}>
               <VideoPlayer song={nowPlaying} />
+            </Box>
+
+            {/* Details below the video */}
+            <Box sx={{ mt: 2 }}>
+              <Typography variant="h4" sx={{ fontWeight: 900, lineHeight: 1.1 }}>
+                {nowPlaying ? nowPlaying.title : "No song selected"}
+              </Typography>
+
+              {nowPlaying ? (
+                <Typography variant="body1" color="text.secondary" sx={{ mt: 1 }}>
+                  {nowPlaying.artist}
+                  {nowPlaying.album ? ` • ${nowPlaying.album}` : ""}
+                </Typography>
+              ) : null}
             </Box>
           </Paper>
 
-          {/* List panel */}
+          {/* List panel (thumbnail + title/artist) */}
           <Paper
             variant="outlined"
             sx={{
-              p: { xs: 2, sm: 2.5 },
-              borderRadius: 3,
-              bgcolor: "rgba(255,255,255,0.85)",
-              backdropFilter: "blur(8px)",
+              height: { xs: "auto", lg: "100%" },
+              display: "flex",
+              flexDirection: "column",
+              p: { xs: 2, sm: 3 },
+              borderRadius: 4,
+              bgcolor: "rgba(255,255,255,0.88)",
+              backdropFilter: "blur(10px)",
               borderColor: "divider",
             }}
           >
-            <Typography variant="h6" sx={{ fontWeight: 900 }}>
+            <Typography variant="h4" sx={{ fontWeight: 900, lineHeight: 1.1 }}>
               Songs
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            <Typography variant="body1" color="text.secondary" sx={{ mt: 1 }}>
               Click a song to play
             </Typography>
 
-            <Box sx={{ mt: 2, display: "flex", flexDirection: "column", gap: 1.25 }}>
-              {songs.map((s) => (
-                <SongListItem
-                  key={s.id}
-                  song={s}
-                  active={nowPlaying && String(nowPlaying.id) === String(s.id)}
-                  onClick={() => setNowPlaying(s)}
-                />
-              ))}
+            <Box
+              sx={{
+                mt: 2,
+                display: "flex",
+                flexDirection: "column",
+                gap: 1.25,
+                flex: 1,
+                minHeight: 0,
+                overflow: { xs: "visible", lg: "auto" },
+                pr: { lg: 0.5 },
+              }}
+            >
+              {songs.map((s) => {
+                const active = nowPlaying && String(nowPlaying.id) === String(s.id);
+                const thumb = toThumbUrl(s.url);
+
+                return (
+                  <Box
+                    key={s.id}
+                    component="button"
+                    onClick={() => setNowPlaying(s)}
+                    sx={{
+                      width: "100%",
+                      textAlign: "left",
+                      borderRadius: 3,
+                      border: "1px solid",
+                      borderColor: active ? "primary.main" : "divider",
+                      bgcolor: active ? "rgba(99,102,241,0.08)" : "background.paper",
+                      p: { xs: 1.5, sm: 2 },
+                      display: "flex",
+                      gap: { xs: 1.25, sm: 1.5 },
+                      alignItems: "center",
+                      cursor: "pointer",
+                      transition:
+                        "transform 120ms ease, box-shadow 120ms ease, background 120ms ease",
+                      "&:hover": {
+                        transform: "translateY(-1px)",
+                        boxShadow: "0 10px 24px rgba(2,6,23,0.08)",
+                        bgcolor: active ? "rgba(99,102,241,0.10)" : "rgba(2,6,23,0.02)",
+                      },
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        width: { xs: 120, sm: 140 },
+                        maxWidth: { xs: 120, sm: 140 },
+                        aspectRatio: "16 / 9",
+                        borderRadius: 2,
+                        overflow: "hidden",
+                        bgcolor: "grey.100",
+                        flexShrink: 0,
+                        border: "1px solid",
+                        borderColor: "divider",
+                      }}
+                    >
+                      {thumb ? (
+                        <img
+                          src={thumb}
+                          alt={`${s.title} thumbnail`}
+                          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                          loading="lazy"
+                        />
+                      ) : (
+                        <Box
+                          sx={{
+                            width: "100%",
+                            height: "100%",
+                            display: "grid",
+                            placeItems: "center",
+                            color: "text.secondary",
+                            fontSize: 12,
+                          }}
+                        >
+                          No thumbnail
+                        </Box>
+                      )}
+                    </Box>
+
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography
+                        variant="h6"
+                        sx={{
+                          fontWeight: 900,
+                          lineHeight: 1.1,
+                          fontSize: { xs: 18, sm: 20 },
+                        }}
+                        noWrap
+                      >
+                        {s.title}
+                      </Typography>
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{
+                          mt: 0.5,
+                          fontWeight: 400,
+                          fontSize: { xs: 13, sm: 14 },
+                        }}
+                        noWrap
+                      >
+                        {s.artist}
+                      </Typography>
+                    </Box>
+                  </Box>
+                );
+              })}
 
               {!loading && songs.length === 0 && (
                 <Box sx={{ color: "text.secondary", typography: "body2" }}>
